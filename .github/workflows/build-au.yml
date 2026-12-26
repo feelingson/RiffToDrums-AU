@@ -1,0 +1,65 @@
+name: Build RiffToDrums AU
+'on':
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rtd-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apple-silicon:
+    name: macOS 15 / arm64 / AUv2
+    runs-on: macos-15
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+      - name: Build environment
+        run: |
+          uname -m
+          sw_vers
+          xcodebuild -version
+          cmake --version
+          python3 --version
+      - name: Test clock, key map, engine, MIDI and state
+        run: bash Scripts/check.sh
+      - name: Build, ad hoc sign and archive AU
+        run: bash Scripts/build.sh 2>&1 | tee build/compile.log
+      - name: Validate installed AU
+        run: bash Scripts/validate-ci.sh
+      - name: Test the actual WebKit editor
+        run: bash Scripts/check-webkit.sh 2>&1 | tee build/webkit.log
+      - name: Publish tested build
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: RiffToDrums-macOS15-arm64
+          path: |
+            dist/RiffToDrums-AU-arm64.zip
+            dist/SHA256SUMS.txt
+            INSTALL-RU.md
+          if-no-files-found: error
+          retention-days: 14
+      - name: Preserve diagnostics
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: RiffToDrums-logs
+          path: |
+            build/compile.log
+            build/auval.log
+            build/components.txt
+            build/webkit.log
+          if-no-files-found: ignore
+          retention-days: 7
