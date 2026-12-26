@@ -11,7 +11,7 @@ cmake --build build --config Release --target RiffToDrums_AU --parallel "${JOBS:
 au="build/RiffToDrums_artefacts/Release/AU/RiffToDrums.component"
 exe="$au/Contents/MacOS/RiffToDrums"
 test -x "$exe"
-lipo -verify_arch arm64 "$exe"
+lipo "$BINARY" -verify_arch arm64
 plutil -lint "$au/Contents/Info.plist"
 codesign --force --sign - --timestamp=none "$au"
 codesign --verify --strict --verbose=2 "$au"
